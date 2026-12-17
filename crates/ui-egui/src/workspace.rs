@@ -66,6 +66,22 @@ pub fn tab_label(tab: &str) -> &str {
 
 /// Workspace switching has one lifecycle for menus and automation.
 pub fn enter(app: &mut crate::SolveApp, workspace: &str) -> Result<(), String> {
+    if workspace == "electronics" {
+        if !app.electronics_workspace_available() {
+            return Err(tr!(app, "ui.electronics_view.unavailable").to_owned());
+        }
+        if !switcher_available(app) {
+            return Err(tr!("workspace_focus.finish_operation").into());
+        }
+        if let Some(reason) = crate::plugin_workspaces::leave_best_effort(app) {
+            app.set_status(reason, true);
+        }
+        crate::dock_workspace::hide(app);
+        return focus_workspace(app, workspace);
+    }
+    if app.electronics_workspace_active() && (!app.preferences.workspace_follows_view || workspace.starts_with("plugin:") || workspace == crate::dock_workspace::WORKSPACE) {
+        focus_workspace(app, "design")?;
+    }
     if workspace.starts_with("plugin:") {
         return crate::plugin_workspaces::enter(app, workspace);
     }
@@ -318,7 +334,8 @@ fn focus_workspace(app: &mut crate::SolveApp, workspace: &str) -> Result<(), Str
         "design" => ViewKind::Model,
         "render" => ViewKind::Render,
         "drawing" => ViewKind::Sheet,
-        _ => return Err("workspace must be design, render or drawing".into()),
+        "electronics" => ViewKind::Electronics,
+        _ => return Err("unknown workspace".into()),
     };
     crate::sketch_view::sync(app)?;
     let origin = app.view_windows.current_window();
@@ -1634,7 +1651,7 @@ pub fn starts_a_sketch(app: &crate::SolveApp, id: &str) -> bool {
 /// metal, and sheet metal over weldments.
 pub fn sync_context(app: &mut crate::SolveApp) {
     // A plugin workspace owns the ribbon while it is shown.
-    if crate::plugin_workspaces::active_id(app).is_some() {
+    if crate::plugin_workspaces::active_id(app).is_some() || app.electronics_workspace_active() {
         return;
     }
     if sheet_scope(app) {

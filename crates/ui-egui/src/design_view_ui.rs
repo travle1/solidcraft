@@ -127,7 +127,7 @@ pub(crate) fn view_menu_rows(app: &SolveApp, window_rows: &[Item]) -> Vec<Item> 
 }
 
 /// The plus menu retains the original view glyphs and their theme-derived colours.
-pub fn plus_menu(dark: bool) -> Vec<Item> {
+pub fn plus_menu(dark: bool, electronics: bool) -> Vec<Item> {
     let kind = |id, label: &'static str, icon: &'static str| {
         let mut item = tab_menu_item(id, label, "", icon);
         let ink = crate::workspace::view_icon_colour(label, dark);
@@ -138,9 +138,11 @@ pub fn plus_menu(dark: bool) -> Vec<Item> {
         });
         item
     };
-    vec![
-        Item::heading("Open as a view"),
-        kind("plus.model", "Model", "model"),
+    let mut items = vec![Item::heading("Open as a view"), kind("plus.model", "Model", "model")];
+    if electronics {
+        items.push(kind("plus.electronics", tr!("ui.workspace_electronics"), "electronics"));
+    }
+    items.extend([
         kind("plus.sheet", "Sheet", "sheet"),
         kind("plus.render", "Render", "render"),
         kind("plus.animation", "Animation", "animation"),
@@ -148,7 +150,8 @@ pub fn plus_menu(dark: bool) -> Vec<Item> {
         tab_menu_item(PLUS_BESIDE, "Another angle of this view", "", "tiles"),
         tab_menu_item(PLUS_DUPLICATE, "Duplicate this view", "", "duplicate"),
         tab_menu_item(PLUS_REOPEN, "Reopen closed view", "Ctrl+Shift+T", "reopen"),
-    ]
+    ]);
+    items
 }
 
 pub fn layout_menu() -> Vec<Item> {
@@ -368,6 +371,12 @@ fn plus_row(app: &mut SolveApp, id: &str) -> bool {
     if crate::sheet_views::menu_action(app, id) {
         return true;
     }
+    if id == "plus.electronics" {
+        if let Err(reason) = crate::workspace::enter(app, "electronics") {
+            app.set_status(reason, true);
+        }
+        return true;
+    }
     if let Some(kind) = id.strip_prefix("plus.").and_then(ViewKind::from_key) {
         // A Model view is another angle on the design, so "+ Model" always opens a new one; the
         // Render workspace is one place, so it is reused.
@@ -552,7 +561,8 @@ mod tests {
 
     #[test]
     fn menu_ids_are_unique_and_plus_rows_name_every_kind() {
-        let plus = plus_menu(false);
+        let plus = plus_menu(false, true);
+        assert!(!plus_menu(false, false).iter().any(|row| row.id == "plus.electronics"));
         let layouts = layout_menu();
         let view = view_menu_definition();
         let ids: Vec<&str> = view.iter().chain(plus.iter()).chain(layouts.iter()).filter(|r| !r.is_sep()).map(|r| r.id.as_str()).collect();
@@ -578,7 +588,7 @@ mod tests {
     fn tab_and_view_menu_rows_name_their_keys_as_the_platform_names_them() {
         let close = view_menu_definition().into_iter().find(|item| item.id == VIEW_CLOSE).expect("the view menu closes a view");
         assert_eq!(close.shortcut, crate::ui_kit::chord_label("Ctrl+W"), "the row names its key for the platform");
-        let reopen = plus_menu(false).into_iter().find(|item| item.id == PLUS_REOPEN).expect("the plus menu reopens a view");
+        let reopen = plus_menu(false, false).into_iter().find(|item| item.id == PLUS_REOPEN).expect("the plus menu reopens a view");
         assert_eq!(reopen.shortcut, crate::ui_kit::chord_label("Ctrl+Shift+T"), "and so does that one");
     }
 

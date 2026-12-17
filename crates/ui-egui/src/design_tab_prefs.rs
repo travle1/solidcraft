@@ -37,7 +37,7 @@ impl DesignTabPrefs {
     /// toggle is on (off: the design enters that state in the view already shown).
     pub fn opens_sub_tab(&self, kind: ViewKind) -> bool {
         match kind {
-            ViewKind::Model => true,
+            ViewKind::Model | ViewKind::Electronics => true,
             ViewKind::Sheet => self.sub_tab_sheets,
             ViewKind::Render | ViewKind::Animation => self.sub_tab_render,
         }

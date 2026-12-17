@@ -1037,7 +1037,7 @@ pub fn apply_view(app: &mut SolveApp, view: &DesignView) {
                 app.set_status(error, true);
             }
         }
-        ViewKind::Animation => {}
+        ViewKind::Animation | ViewKind::Electronics => {}
     }
 }
 
@@ -1585,7 +1585,7 @@ fn can_restore(session: &Session, kind: ViewKind, subject: Option<&str>) -> bool
     match kind {
         ViewKind::Model | ViewKind::Render => true,
         ViewKind::Sheet => crate::sheet_views::resolve_for_session(session, subject).is_some(),
-        ViewKind::Animation => false,
+        ViewKind::Animation | ViewKind::Electronics => false,
     }
 }
 
@@ -1611,6 +1611,7 @@ fn views_to_remember(app: &SolveApp, i: usize) -> Option<(String, Value)> {
     for window in windows {
         views.close_window(window);
     }
+    views.drop_views(|view| view.kind != ViewKind::Electronics);
     Some((path.to_owned(), views.to_json()))
 }
 
@@ -1937,7 +1938,7 @@ pub fn view_beside(app: &mut SolveApp, id: Option<u64>, edge: solidcraft_views::
     }
     let id = match id {
         Some(id) => id,
-        None if shown.kind == ViewKind::Render => new_model_at(app, None)?,
+        None if matches!(shown.kind, ViewKind::Render | ViewKind::Electronics) => new_model_at(app, None)?,
         None => {
             let copy = view_duplicate(app, shown.id)?;
             view_activate(app, shown.id);
@@ -2163,6 +2164,14 @@ fn view_command_local(app: &mut SolveApp, command: &str, mut v: Value) -> Result
         "tab.view.open" => {
             let kind = v.get("kind").and_then(Value::as_str).and_then(ViewKind::from_key).unwrap_or(app.docs.views.active().kind);
             let mut subject = v.get("subject").and_then(Value::as_str).map(str::to_owned);
+            if kind == ViewKind::Electronics {
+                if !app.electronics_workspace_available() {
+                    return Err(tr!(app, "ui.electronics_view.unavailable").to_owned());
+                }
+                if subject.is_some() {
+                    return Err(tr!(app, "ui.electronics_view.subject").to_owned());
+                }
+            }
             if kind == ViewKind::Sheet {
                 let (drawing, sheet) = crate::sheet_views::resolve(app, subject.as_deref())?;
                 subject = Some(crate::sheet_views::subject(drawing, sheet));
@@ -4415,6 +4424,7 @@ pub(crate) fn kind_word(kind: ViewKind) -> &'static str {
         ViewKind::Sheet => "Sheet",
         ViewKind::Render => "Render",
         ViewKind::Animation => "Animation",
+        ViewKind::Electronics => "Electronics",
     }
 }
 
@@ -4425,6 +4435,7 @@ fn view_tip(view: &DesignView, place: usize) -> String {
         ViewKind::Sheet => "tab_strip.workspace_drawing",
         ViewKind::Render => "tab_strip.workspace_render",
         ViewKind::Animation => "tab_strip.workspace_animation",
+        ViewKind::Electronics => "ui.workspace_electronics",
     });
     if place < 9 { format!("{} · {workspace} · Alt+{}", view.name, place + 1) } else { format!("{} · {workspace}", view.name) }
 }
@@ -4445,7 +4456,7 @@ fn view_tab<'a>(
         if sketch_mode { solidcraft_theme::Tokens::get().sketch_accent } else { crate::workspace::view_icon_colour(kind_word(view.kind), true) };
     crate::app_bar::ViewTab {
         sketch_mode,
-        compass: view.kind.can_tile().then_some(view.compass),
+        compass: view.kind.has_compass().then_some(view.compass),
         name: &view.name,
         icon: view.kind.key(),
         accent: colour,
@@ -4629,11 +4640,14 @@ pub fn tabs(app: &mut SolveApp, ui: &mut egui::Ui, r: Rect, x0: f32, x1: f32) {
     let mut sheet_rows: Vec<_> = sheet_entries.iter().map(|(id, label)| crate::ui_kit::Item::action(id, label, "")).collect();
     sheet_rows.push(crate::ui_kit::Item::sep());
     sheet_rows.push(crate::ui_kit::Item::action("sheet.new", tr!(app, "sheet_views.new"), "plus"));
-    let plus_menu: Vec<_> = crate::design_view_ui::plus_menu(solidcraft_theme::is_dark())
+    let plus_menu: Vec<_> = crate::design_view_ui::plus_menu(solidcraft_theme::is_dark(), app.electronics_workspace_available())
         .into_iter()
         .map(|mut row| {
             if row.id == "plus.sheet" {
                 row.children = sheet_rows.clone();
+            }
+            if row.id == crate::design_view_ui::PLUS_DUPLICATE && app.electronics_workspace_active() {
+                row.enabled = false;
             }
             row
         })

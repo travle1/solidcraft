@@ -458,6 +458,7 @@ mod surface_offset_curve;
 mod sweep_clearance;
 mod tab_layouts;
 mod tab_views;
+pub use tab_views::tab_view_open_request;
 pub(crate) mod threads;
 mod tolerance_stack;
 mod vertex_chamfer;

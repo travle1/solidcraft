@@ -1,0 +1,10 @@
+{
+  "en": {
+    "ui.electronics_view.main_window": "Electronics stays in the main window.",
+    "ui.electronics_view.subject": "Electronics uses the current PCBcraft session.",
+    "ui.electronics_view.unavailable": "Electronics requires the PCBcraft preview.",
+    "ui.workspace_electronics": "Electronics",
+    "ui.workspace_electronics_description": "Edit a circuit board in SolidCraft",
+    "ui.workspace_electronics_tabs": "PCB Layout · Schematic"
+  }
+}

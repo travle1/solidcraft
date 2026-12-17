@@ -91,6 +91,12 @@ impl GuestPanel {
         rect
     }
 
+    /// Transfer keyboard focus when a native ribbon action targets this panel.
+    pub fn focus_input(&mut self, host: &mut Host, focused: bool) {
+        self.focused = focused;
+        host.set_focused(self.surface, focused);
+    }
+
     /// Fill the rest of `ui` with the guest's surface. Call every frame, after [`Host::poll`].
     /// `covered`: the host's own controls over it, which it paints over the guest's frame.
     pub fn show(&mut self, ui: &mut egui::Ui, host: &mut Host, render_state: &egui_wgpu::RenderState, _covered: &[egui::Rect]) -> egui::Response {

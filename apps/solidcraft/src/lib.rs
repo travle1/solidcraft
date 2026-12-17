@@ -98,8 +98,11 @@ fn mark(step: &str) {
     }
 }
 
+mod pcbcraft_preview;
+
 struct App {
     solve: SolveApp,
+    pcbcraft_preview: Option<pcbcraft_preview::Preview>,
     /// The setup still to run, a step a frame, behind the starting page (#1210).
     setup: solidcraft_ui_egui::starting::Starting<App>,
     /// The viewport's shader compile, running beside the window while the start page shows (it no
@@ -582,7 +585,22 @@ impl eframe::App for App {
             }
         }
         solidcraft_ui_egui::view_windows::prepare(&mut self.solve, ui.ctx());
+        if let Some(workspace) = &mut self.solve.electronics_preview {
+            workspace.canvas = None;
+        }
         content_ui(&mut self.solve, ui);
+        if let (Some(preview), Some(workspace)) = (&mut self.pcbcraft_preview, &mut self.solve.electronics_preview) {
+            preview.poll(workspace);
+            let action = workspace.action.take();
+            if let Some(placement) = workspace.canvas.take() {
+                let builder = egui::UiBuilder::new().id_salt("electronics-canvas").max_rect(placement.bounds);
+                let mut canvas = ui.new_child(builder);
+                canvas.set_clip_rect(ui.clip_rect().intersect(placement.bounds));
+                preview.paint(&mut canvas, frame.wgpu_render_state(), workspace.schematic, placement.focused, action.filter(|_| placement.focused));
+            } else {
+                preview.release_input();
+            }
+        }
         solidcraft_ui_egui::view_windows::show(&mut self.solve, ui.ctx(), frame.wgpu_render_state());
         self.solve.retain_view_pictures(frame.wgpu_render_state());
         // After the frame's UI, so a setting changed in it (Preferences' OK) is written now.
@@ -1856,7 +1874,11 @@ fn app_viewport(custom_titlebar: bool) -> Result<egui::ViewportBuilder, eframe::
     #[cfg(not(target_os = "macos"))]
     let icon =
         egui::IconData { rgba: app_icon::rgba(64).map_err(|e| eframe::Error::AppCreation(std::io::Error::other(e).into()))?, width: 64, height: 64 };
-    Ok(solidcraft_ui_egui::window_chrome::viewport("SolidCraft", APP_ID, custom_titlebar).with_icon(icon))
+    let mut viewport = solidcraft_ui_egui::window_chrome::viewport("SolidCraft", APP_ID, custom_titlebar).with_icon(icon);
+    if std::env::var_os("SOLIDCRAFT_PCBCRAFT_PREVIEW").is_some() {
+        viewport = viewport.with_inner_size([1720.0, 960.0]);
+    }
+    Ok(viewport)
 }
 
 /// The window's app id: it names the desktop entry, so it is the packages' reverse-DNS id.
@@ -2799,12 +2821,18 @@ pub fn run() -> eframe::Result {
                 mark("app created");
                 solidcraft_engine::crash::phase("first frame");
             });
+        let pcbcraft_preview = pcbcraft_preview::Preview::configured();
+        app.electronics_preview = pcbcraft_preview.as_ref().map(|_| solidcraft_ui_egui::electronics_preview::State {
+            dimensions: std::env::var_os("SOLIDCRAFT_PCBCRAFT_DIMENSIONS").is_some(),
+            ..Default::default()
+        });
         Ok(App {
             // Before `app` moves: the settings as read, already on disk.
             prefs_writer: PrefsWriter::read(app.prefs()),
             clear_stored_background: cleared_background,
             settings_input: false,
             solve: app,
+            pcbcraft_preview,
             setup,
             gpu_job: None,
             recovery: device_recovery::Recovery {

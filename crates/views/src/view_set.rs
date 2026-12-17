@@ -1,4 +1,4 @@
-//! The views of one design: Model, Sheet, Render and Animation, shown as sub-tabs of the
+//! The views of one design, shown as sub-tabs of the
 //! design's tab. Pure data and small functions, no egui, so the strip, the commands, the menus
 //! and the saved form all read the same [`ViewSet`]. A view change reaches the app through
 //! `documents::apply_view`, the one place that knows what a kind means for the window.
@@ -23,6 +23,7 @@ const MAX_ID: u64 = 1 << 53;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum ViewKind {
     Model,
+    Electronics,
     Sheet,
     Render,
     Animation,
@@ -30,10 +31,15 @@ pub enum ViewKind {
 
 impl ViewKind {
     /// Every kind, in the order the "+" menu lists them.
-    pub const ALL: [ViewKind; 4] = [ViewKind::Model, ViewKind::Sheet, ViewKind::Render, ViewKind::Animation];
+    pub const ALL: [ViewKind; 5] = [ViewKind::Model, ViewKind::Electronics, ViewKind::Sheet, ViewKind::Render, ViewKind::Animation];
 
     /// This workspace can draw its contents in the frame of a tile.
     pub fn can_tile(self) -> bool {
+        matches!(self, Self::Model | Self::Electronics | Self::Sheet | Self::Render)
+    }
+
+    /// Whether the view draws a SolidCraft compass.
+    pub fn has_compass(self) -> bool {
         matches!(self, Self::Model | Self::Sheet | Self::Render)
     }
 
@@ -41,6 +47,7 @@ impl ViewKind {
     pub fn key(self) -> &'static str {
         match self {
             ViewKind::Model => "model",
+            ViewKind::Electronics => "electronics",
             ViewKind::Sheet => "sheet",
             ViewKind::Render => "render",
             ViewKind::Animation => "animation",
@@ -56,6 +63,7 @@ impl ViewKind {
     fn label(self) -> &'static str {
         match self {
             ViewKind::Model => "Model",
+            ViewKind::Electronics => "Electronics",
             ViewKind::Sheet => "Sheet",
             ViewKind::Render => "Render",
             ViewKind::Animation => "Animation",
@@ -79,7 +87,7 @@ pub struct DesignView {
     pub kind: ViewKind,
     /// What the sub-tab says: the default ("Sheet 2") until renamed.
     pub name: String,
-    /// The sheet this view shows (its id); none for Model, Render and Animation.
+    /// The sheet this view shows (its id); none for other kinds.
     pub subject: Option<String>,
     /// How this view looks at the model (its own camera). None until the view is first left: the
     /// front end then shows it from where the design looks now.
@@ -802,12 +810,15 @@ impl ViewSet {
     /// already showing the same kind and subject is activated instead. A new view is named by
     /// kind and number ("Sheet 2") and goes last. Full (`MAX_VIEWS`): the active view stays.
     /// An oversized subject or exhausted id space also keeps the active view unchanged.
+    /// Electronics is subjectless and always reuses its one tab.
     /// Returns the id of the view that is active now.
     pub fn open(&mut self, kind: ViewKind, subject: Option<String>, reuse: bool) -> u64 {
-        if subject.as_ref().is_some_and(|subject| subject.len() > MAX_SUBJECT) {
+        if subject.as_ref().is_some_and(|subject| subject.len() > MAX_SUBJECT) || (kind == ViewKind::Electronics && subject.is_some()) {
             return self.active;
         }
-        if reuse && let Some(view) = self.views.iter().find(|view| view.kind == kind && view.subject == subject) {
+        if (reuse || kind == ViewKind::Electronics)
+            && let Some(view) = self.views.iter().find(|view| view.kind == kind && view.subject == subject)
+        {
             self.active = view.id;
             return view.id;
         }
@@ -817,6 +828,9 @@ impl ViewSet {
         let Some(id) = self.take_id() else { return self.active };
         let name = self.default_name(kind);
         self.views.push(DesignView { editing: None, id, kind, name, subject, spec: None, compass: true });
+        if kind == ViewKind::Electronics {
+            self.closed.retain(|(_, view)| view.kind != kind);
+        }
         self.active = id;
         // A new view shows folded sub-tabs again, so it can be seen.
         self.collapsed = false;
@@ -971,7 +985,7 @@ impl ViewSet {
             return false;
         };
         let Some(view) = strip.views.iter_mut().find(|view| view.id == id) else { return false };
-        if !view.kind.can_tile() {
+        if !view.kind.has_compass() {
             return false;
         }
         view.compass = on;
@@ -1003,10 +1017,11 @@ impl ViewSet {
     }
 
     /// Copy the view with `id` into a new one right after it (same kind and subject, a new
-    /// default name) and make it active. None when there is no such view or the set is full.
+    /// default name) and make it active. Electronics cannot be duplicated. None when there is
+    /// no such view, it cannot be duplicated, or the set is full.
     pub fn duplicate(&mut self, id: u64) -> Option<u64> {
         let i = self.index_of(id)?;
-        if self.at_capacity() || self.next_id > MAX_ID {
+        if self.views[i].kind == ViewKind::Electronics || self.at_capacity() || self.next_id > MAX_ID {
             return None;
         }
         let (kind, subject, spec) = (self.views[i].kind, self.views[i].subject.clone(), self.views[i].spec);
@@ -1352,19 +1367,17 @@ impl ViewSet {
         Some(id)
     }
 
-    /// "Sheet 1", "Sheet 2"…: the first name of the kind no open view has. The first Model
-    /// and Render views go without a number.
+    /// "Sheet 1", "Sheet 2"…: the first name of the kind no open view has. The first Model,
+    /// Electronics and Render views go without a number.
     fn default_name(&self, kind: ViewKind) -> String {
         (1..)
-            .map(
-                |n| {
-                    if n == 1 && matches!(kind, ViewKind::Model | ViewKind::Render) {
-                        kind.label().to_owned()
-                    } else {
-                        format!("{} {n}", kind.label())
-                    }
-                },
-            )
+            .map(|n| {
+                if n == 1 && matches!(kind, ViewKind::Model | ViewKind::Electronics | ViewKind::Render) {
+                    kind.label().to_owned()
+                } else {
+                    format!("{} {n}", kind.label())
+                }
+            })
             .find(|name| self.views.iter().all(|view| view.name != *name))
             .unwrap_or_default()
     }
@@ -2202,6 +2215,29 @@ mod tests {
         assert_ne!(set.open(ViewKind::Sheet, Some("b".into()), true), a);
         assert_eq!(set.len(), 5);
         assert_eq!(set.open(ViewKind::Model, None, true), set.views()[0].id, "the first Model view is reused");
+    }
+
+    #[test]
+    fn electronics_reuses_a_single_view_and_tiles_with_the_model() {
+        let mut set = ViewSet::new();
+        let model = set.active().id;
+        let electronics = set.open(ViewKind::Electronics, None, false);
+        assert_eq!(set.active().name, "Electronics");
+        assert_ne!(electronics, model);
+        assert!(!set.set_compass(electronics, false));
+        assert!(set.activate(model));
+        assert_eq!(set.open(ViewKind::Electronics, None, false), electronics);
+        assert_eq!(set.duplicate(electronics), None);
+        assert!(set.activate(model));
+        assert!(set.place_tile(electronics, Placement::Split { target: model, edge: Edge::Right }));
+        let tiles = set.tiles().unwrap();
+        assert!(tiles.contains(model) && tiles.contains(electronics));
+        assert!(set.close(electronics));
+        assert_eq!(set.reopen(), Some(electronics));
+        assert!(set.close(electronics));
+        assert_ne!(set.open(ViewKind::Electronics, None, false), electronics);
+        assert_eq!(set.reopen(), None);
+        assert_eq!(set.len(), 2);
     }
 
     #[test]

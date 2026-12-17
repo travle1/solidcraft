@@ -1559,6 +1559,7 @@ mod tests {
         let mut app = crate::App {
             prefs_writer: crate::PrefsWriter::read(solve.prefs()),
             solve,
+            pcbcraft_preview: None,
             setup: Default::default(),
             gpu_job: None,
             recovery: Default::default(),

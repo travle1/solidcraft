@@ -674,8 +674,8 @@ impl FileAction {
         let behind_report = app.issue_report.draft.is_some();
         let available = match self {
             Self::NewDrawing => app.session.doc.has_something_to_draw(),
-            Self::Undo => crate::forms_prototype::can_undo_insert_point(app) || !app.session.undo.is_empty(),
-            Self::Redo => !app.session.redo.is_empty(),
+            Self::Undo => app.electronics_workspace_active() || crate::forms_prototype::can_undo_insert_point(app) || !app.session.undo.is_empty(),
+            Self::Redo => app.electronics_workspace_active() || !app.session.redo.is_empty(),
             Self::ClearRecent => !app.home.recent.is_empty(),
             Self::VerifySignature => app.session.path.is_some() && app.verifying.is_none(),
             Self::Revert => app.session.path.is_some(),
@@ -696,6 +696,19 @@ impl FileAction {
     pub fn run(&self, app: &mut SolveApp) {
         if !self.enabled(app) {
             return;
+        }
+        if app.electronics_workspace_active()
+            && let Some(preview) = &mut app.electronics_preview
+        {
+            let edit = match self {
+                Self::Undo => Some(crate::electronics_preview::Action::Undo),
+                Self::Redo => Some(crate::electronics_preview::Action::Redo),
+                _ => None,
+            };
+            if let Some(edit) = edit {
+                preview.action = Some(edit);
+                return;
+            }
         }
         match self {
             Self::New => crate::documents::new_design(app),
@@ -2220,11 +2233,12 @@ fn ribbon_contents(app: &mut SolveApp, ui: &mut egui::Ui, shape: RibbonShape) ->
         }
         let render = crate::render_workspace::active(app);
         let drawing = crate::drawing_workspace::active(app) || crate::workspace::sheet_scope(app);
+        let electronics = app.electronics_workspace_active();
         let plugin_workspace = app.plugin_workspaces.active_label();
         let fieldcraft = crate::dock_workspace::active(app);
         let fieldcraft_name = crate::dock_workspace::switcher_name();
         let switcher = app_bar::Switcher {
-            name: if let Some((name, _)) = plugin_workspace.as_ref() {
+            name: if electronics { tr!(app, "ui.workspace_electronics") } else if let Some((name, _)) = plugin_workspace.as_ref() {
                 name
             } else if fieldcraft {
                 fieldcraft_name.as_str()
@@ -2236,7 +2250,7 @@ fn ribbon_contents(app: &mut SolveApp, ui: &mut egui::Ui, shape: RibbonShape) ->
                 tr!(app, "ui.design")
             },
             caption: tr!(app, "ui.ribbon_workspace"),
-            icon: if let Some((_, icon)) = plugin_workspace.as_ref() {
+            icon: if electronics { "ws_design" } else if let Some((_, icon)) = plugin_workspace.as_ref() {
                 icon
             } else if fieldcraft {
                 crate::dock_workspace::icon(app)
@@ -2266,6 +2280,10 @@ fn ribbon_contents(app: &mut SolveApp, ui: &mut egui::Ui, shape: RibbonShape) ->
             crate::context_menu::open_for(app, at, crate::context_menu::Target::WorkspaceOptions);
         }
         crate::scenario::publish_rect("toolbar", r);
+        if electronics && let Some(preview) = &mut app.electronics_preview {
+            crate::electronics_preview::ribbon(preview, ui, Rect::from_min_max(pos2(ribbon_left, r.top()), r.max), labels, folded);
+            return None;
+        }
         if !fieldcraft {
             crate::dock_workspace::place_entering(app, ui, Some(Rect::from_min_max(pos2(ribbon_left, r.top()), r.max)));
         }
@@ -3399,6 +3417,10 @@ pub(crate) fn finish_tool(app: &mut SolveApp) {
 
 /// Global keyboard shortcuts (when no text field has focus).
 pub fn shortcuts(app: &mut SolveApp, ctx: &egui::Context) {
+    if app.electronics_workspace_active() {
+        electronics_view_shortcuts(app, ctx);
+        return;
+    }
     let sketch = (app.session.active_sketch, app.session.active_sheet_sketch.as_ref().map(|entry| (entry.drawing, entry.sketch)));
     let held = if !crate::workspace::tool_receives_input(app) { app.tool.take() } else { None };
     shortcuts_focused(app, ctx);
@@ -3407,6 +3429,29 @@ pub fn shortcuts(app: &mut SolveApp, ctx: &egui::Context) {
         && app.tool.is_none()
     {
         app.tool = Some(tool);
+    }
+}
+
+/// Reserve native view navigation while the guest receives editing shortcuts.
+fn electronics_view_shortcuts(app: &mut SolveApp, ctx: &egui::Context) {
+    if ui_kit::Menu::any_open(ctx) || ui_kit::Container::modal_input_blocked(ctx) || ctx.text_edit_focused() {
+        return;
+    }
+    let pressed = ctx.input(|input| crate::keymap::chord_keys(input));
+    for press in pressed.into_iter().filter(|press| press.pressed && !press.repeat) {
+        let modifiers = press.modifiers;
+        if modifiers.alt
+            && !modifiers.command
+            && !modifiers.shift
+            && let Some(index) = view_place(press.key)
+            && crate::keymap::commands_for(app, &crate::keymap::key_name(press.key, modifiers)).is_empty()
+        {
+            ctx.input_mut(|input| input.consume_key(press.raw, press.key));
+            drop(app.run("tab.view.activate", json!({"index": index})));
+        } else if press.key == egui::Key::W && modifiers.command && !modifiers.alt && !modifiers.shift && app.docs.views.len() > 1 {
+            ctx.input_mut(|input| input.consume_key(press.raw, press.key));
+            drop(app.run("tab.view.close", json!({})));
+        }
     }
 }
 

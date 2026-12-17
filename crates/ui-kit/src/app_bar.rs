@@ -2226,8 +2226,12 @@ fn glyph_lines(icon: &str) -> &'static [&'static [(f32, f32)]] {
 /// Draws a view's icon (`model`, `sheet`, `render` or `animation`, or the menu glyphs
 /// `rename`, `window`, `close`, `duplicate`, `tiles` and `reopen`; another name draws nothing) as strokes of `ink` in `r`.
 pub fn paint_view_glyph(p: &Painter, r: Rect, icon: &str, ink: egui::Color32) {
-    if matches!(icon, "window_here" | "window_other") {
-        crate::icons::paint_ink(p, r, icon, ink);
+    if let Some(named) = match icon {
+        "window_here" | "window_other" => Some(icon),
+        "electronics" => Some("ws_design"),
+        _ => None,
+    } {
+        crate::icons::paint_ink(p, r, named, ink);
         return;
     }
     let s = r.width() / 24.0;

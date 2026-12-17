@@ -337,6 +337,7 @@ pub mod navigation_slots;
 mod new_linked;
 pub mod new_window;
 pub use navigation::WebWheelGestures;
+pub mod electronics_preview;
 pub mod network_prompt;
 mod notice_host;
 pub mod op_auto;
@@ -956,6 +957,7 @@ pub struct GraphicsRecovery {
 }
 
 pub struct SolveApp {
+    pub electronics_preview: Option<electronics_preview::State>,
     notice_frame: notice_host::NoticeFrame,
     ui_runtime: ui_intent::Runtime<SolveApp>,
     module_presentation: module_host::DesktopState,
@@ -1490,6 +1492,16 @@ impl Drop for SolveApp {
 }
 
 impl SolveApp {
+    /// The local preview attaches one PCBcraft guest to the primary window.
+    pub(crate) fn electronics_workspace_available(&self) -> bool {
+        self.electronics_preview.is_some() && !self.view_windows.is_child()
+    }
+
+    /// A detached mechanical view keeps its own SolidCraft ribbon and input.
+    pub(crate) fn electronics_workspace_active(&self) -> bool {
+        self.electronics_workspace_available() && self.docs.views.active().kind == solidcraft_views::ViewKind::Electronics
+    }
+
     /// For a host that ends the process without dropping the app: waits for the GPU work
     /// dropping it waits for, the Home pictures and the plan evaluation's compile. Either one cut
     /// off can crash the graphics driver.
@@ -1557,6 +1569,7 @@ impl SolveApp {
         solidcraft_engine::slicer_files::clean_old();
         let tree = browser::TreeState::for_session(session.uid);
         let mut app = SolveApp {
+            electronics_preview: None,
             panel_runtime: None,
             notice_frame: Default::default(),
             ui_runtime: modules::runtime(),
@@ -2459,6 +2472,8 @@ impl SolveApp {
             // A reading of an agent's batch already answered on a copy takes that answer.
             let answered = match self.read_ahead_answer(id, &params) {
                 Some(reply) => Ok(reply),
+                None if id.eq_ignore_ascii_case("tab.view.open") && params["kind"].as_str() == Some("electronics") =>
+                    solidcraft_engine::cmd::tab_view_open_request(&params, self.electronics_workspace_available()).map_err(|e| e.to_string()),
                 None => self.session.execute(id, &params).map_err(|e| e.to_string()),
             };
             answered.and_then(|reply| {
@@ -6530,6 +6545,14 @@ impl SolveApp {
         // Populate expression completions before dialogs/editors draw only when a focused box is
         // actively receiving identifier-editing input (#24011).
         params_dialog::publish_if_typing(self, ui.ctx());
+        if self.electronics_workspace_active() && !view_tiles::shown(self) {
+            panel_runtime::hide_app_host(self);
+            self.viewport.rect = None;
+            crate::toolbar::toolbar(self, ui);
+            crate::electronics_preview::place_canvas(self, ui.available_rect_before_wrap(), true);
+            context_menu::show(self, ui.ctx());
+            return;
+        }
         self.universal_workspace_ui(ui);
         semantic_content::finalize(self, ui.ctx());
         browser::editors(self, ui);
@@ -6587,7 +6610,9 @@ impl SolveApp {
             view_tiles::with_visible_ground(self, &ctx, |app| {
                 let mut controls = view_tiles::controls_ui(ui, app.session.uid, app.docs.views.active().id, rect);
                 render_workspace::host_result_overlays(app, &mut controls);
-                viewport::show_host_controls(app, &mut controls, rect);
+                if !app.electronics_workspace_active() {
+                    viewport::show_host_controls(app, &mut controls, rect);
+                }
             });
         }
         crate::sketch_view::show_notice(self, ui);

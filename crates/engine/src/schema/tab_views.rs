@@ -1,5 +1,5 @@
 //! Contracts and result types for the commands in `cmd/tab_views.rs`: the views of a design
-//! (Model, Sheet, Render, Animation), shown as sub-tabs of the design's tab. The engine
+//! shown as sub-tabs of the design's tab. The engine
 //! holds one design and no tabs: it checks the request and echoes it, and the window, which owns
 //! the views, makes the change and fills in what it did.
 
@@ -14,6 +14,7 @@ pub const MAX_NAME: usize = solidcraft_views::MAX_NAME;
 #[serde(rename_all = "lowercase")]
 pub enum TabViewKind {
     Model,
+    Electronics,
     Sheet,
     Render,
     Animation,
@@ -93,7 +94,7 @@ impl From<solidcraft_views::Placement> for TabViewPlacement {
     }
 }
 
-/// `tab.view.layout`: show Model, Sheet and Render views of the design together.
+/// `tab.view.layout`: show compatible views of the design together.
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(deny_unknown_fields)]
 pub struct TabViewLayoutParams {

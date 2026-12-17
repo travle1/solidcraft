@@ -91,6 +91,13 @@ fn draw_canvas(app: &mut SolveApp, ui: &mut egui::Ui, kind: ViewKind) {
             let id = app.viewport.compass_view.unwrap_or_else(|| app.docs.views.active().id);
             crate::drawing_sheet_page::show_view(app, ui, id);
         }
+        ViewKind::Electronics => {
+            if !app.viewport.card {
+                crate::dim_view::set_model_drawn(Vec::new());
+                app.viewport.layout = None;
+            }
+            crate::electronics_preview::place_canvas(app, ui.max_rect(), !app.viewport.card);
+        }
         _ => crate::viewport::show(app, ui),
     }
 }
@@ -736,7 +743,7 @@ fn visible_card_controls(app: &mut SolveApp, ui: &mut egui::Ui) {
         app.viewport.rect = Some(*rect);
         app.viewport.card = true;
         with_card_camera(app, *id, |app| {
-            if app.docs.views.get(*id).is_some_and(|view| view.kind == ViewKind::Sheet) {
+            if app.docs.views.get(*id).is_some_and(|view| matches!(view.kind, ViewKind::Sheet | ViewKind::Electronics)) {
                 return;
             }
             if crate::render_workspace::active(app) {

@@ -89,6 +89,23 @@ fn sketch_is_not_a_view_kind_at_any_parameter_check_level() {
 }
 
 #[test]
+fn electronics_view_requires_the_desktop_guest() {
+    let params = json!({"kind": "electronics", "reuse": false, "window": 0});
+    for check in ParamCheck::ALL {
+        let mut s = crate::schema::tests::session_at(check);
+        assert!(s.execute("tab.view.open", &params).is_err(), "{check:?}");
+    }
+    let request = crate::cmd::tab_view_open_request(&params, true).unwrap();
+    assert_eq!(request, json!({"kind": "electronics", "reuse": true, "window": 0}));
+    let schema = output_schema_for::<TabViewReply>();
+    let schema = schema.as_value();
+    assert!(conforms(schema, schema, &request), "{request} doesn't match {schema}");
+    assert!(crate::cmd::tab_view_open_request(&json!({"kind":"electronics","window":1}), true).is_err());
+    assert!(crate::cmd::tab_view_open_request(&json!({"kind":"electronics","subject":"x"}), true).is_err());
+    assert!(crate::cmd::tab_view_open_request(&json!({"kind":"electronics","unexpected":true}), true).is_err());
+}
+
+#[test]
 fn bad_view_requests_are_refused() {
     let long = "x".repeat(65);
     let mut s = crate::schema::tests::session_at(ParamCheck::Strict);

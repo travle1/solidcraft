@@ -665,6 +665,11 @@ fn apply_move(app: &mut SolveApp, view: u64, target: WindowTarget) -> Result<Val
 }
 
 fn move_view(app: &mut SolveApp, view: u64, target: WindowTarget) -> Result<Value, String> {
+    if !matches!(&target, WindowTarget::Existing { window: 0, .. } | WindowTarget::Dock { window: 0, .. })
+        && layout_views(app).iter().any(|(_, candidate)| candidate.id == view && candidate.kind == solidcraft_views::ViewKind::Electronics)
+    {
+        return Err(tr!("ui.electronics_view.main_window").into());
+    }
     if !supports_pop_out(app) {
         return Err("windows_unavailable".into());
     }
