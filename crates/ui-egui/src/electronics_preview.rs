@@ -149,7 +149,7 @@ fn groups(state: &mut State, ui: &mut Ui, rect: Rect, labels: bool, small_icons:
             vec![
                 (Action::Route, tr!("ui.electronics.track"), "electronics:route", "pcb_track"),
                 (Action::Via, tr!("ui.electronics.via"), "electronics:via", "pcb_via"),
-                (Action::Drag, tr!("ui.electronics.drag"), "electronics:drag", "drag_joint"),
+                (Action::Drag, tr!("ui.electronics.drag"), "electronics:drag", "pcb_drag"),
             ],
         ));
         if state.dimensions {
@@ -167,7 +167,7 @@ fn groups(state: &mut State, ui: &mut Ui, rect: Rect, labels: bool, small_icons:
             tr_label("Inspect"),
             vec![
                 (Action::Measure, tr_label("Measure"), "electronics:measure", "measure"),
-                (Action::Connected, tr!("ui.electronics.connected"), "electronics:connected", "select_components"),
+                (Action::Connected, tr!("ui.electronics.connected"), "electronics:connected", "pcb_connected"),
             ],
         ));
     }
