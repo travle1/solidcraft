@@ -2228,7 +2228,7 @@ fn glyph_lines(icon: &str) -> &'static [&'static [(f32, f32)]] {
 pub fn paint_view_glyph(p: &Painter, r: Rect, icon: &str, ink: egui::Color32) {
     if let Some(named) = match icon {
         "window_here" | "window_other" => Some(icon),
-        "electronics" => Some("ws_design"),
+        "electronics" => Some("ws_electronics"),
         _ => None,
     } {
         crate::icons::paint_ink(p, r, named, ink);

@@ -79,7 +79,9 @@ pub fn enter(app: &mut crate::SolveApp, workspace: &str) -> Result<(), String> {
         crate::dock_workspace::hide(app);
         return focus_workspace(app, workspace);
     }
-    if app.electronics_workspace_active() && (!app.preferences.workspace_follows_view || workspace.starts_with("plugin:") || workspace == crate::dock_workspace::WORKSPACE) {
+    if app.electronics_workspace_active()
+        && (!app.preferences.workspace_follows_view || workspace.starts_with("plugin:") || workspace == crate::dock_workspace::WORKSPACE)
+    {
         focus_workspace(app, "design")?;
     }
     if workspace.starts_with("plugin:") {

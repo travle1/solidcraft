@@ -27,7 +27,9 @@ impl Preview {
         if let Some(host) = &mut self.host {
             for event in host.poll() {
                 match event {
-                    HostEvent::UndockClosed | HostEvent::UndockWanted { docked: true } if host.is_undocked() => match host.dock() {
+                    // The Dock session already requested the return when the user closed the window.
+                    HostEvent::UndockClosed { docking } => self.moving = docking,
+                    HostEvent::UndockWanted { docked: true } if host.is_undocked() => match host.dock() {
                         Ok(req) => self.moving = Some(req),
                         Err(error) => self.notice = Some(error.to_string()),
                     },
@@ -133,8 +135,14 @@ impl Preview {
                         Action::Rotate => (egui::Key::R, egui::Modifiers::NONE),
                         Action::Undo => (egui::Key::Z, egui::Modifiers::CTRL),
                         Action::Redo => (egui::Key::Z, egui::Modifiers { shift: true, ..egui::Modifiers::CTRL }),
-                        Action::Top => (egui::Key::PageUp, egui::Modifiers::NONE),
-                        Action::Bottom => (egui::Key::PageDown, egui::Modifiers::NONE),
+                        Action::Flip => (egui::Key::F, egui::Modifiers::NONE),
+                        Action::Drag => (egui::Key::D, egui::Modifiers::NONE),
+                        Action::Measure => (egui::Key::M, egui::Modifiers { shift: true, ..egui::Modifiers::CTRL }),
+                        Action::Connected => (egui::Key::U, egui::Modifiers::NONE),
+                        Action::Wire => (egui::Key::W, egui::Modifiers::NONE),
+                        Action::Label => (egui::Key::L, egui::Modifiers::NONE),
+                        Action::Text => (egui::Key::T, egui::Modifiers::NONE),
+                        Action::Mirror => (egui::Key::X, egui::Modifiers::NONE),
                         Action::Route => (egui::Key::X, egui::Modifiers::NONE),
                         Action::Via => (egui::Key::X, egui::Modifiers { shift: true, ..egui::Modifiers::CTRL }),
                     };

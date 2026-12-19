@@ -910,10 +910,12 @@ pub fn items(app: &SolveApp, target: &Target) -> Vec<Item> {
                     }),
             ];
             if app.electronics_workspace_available() {
-                items.push(act("ui.workspace.electronics", "Electronics", "ws_design")
-                    .with(json!({"workspace":"electronics"}))
-                    .key(if electronics { "current" } else { "" })
-                    .on(crate::workspace::switcher_available(app)));
+                items.push(
+                    act("ui.workspace.electronics", "Electronics", "ws_electronics")
+                        .with(json!({"workspace":"electronics"}))
+                        .key(if electronics { "current" } else { "" })
+                        .on(crate::workspace::switcher_available(app)),
+                );
             }
             // Simulation, when FieldCraft is on this computer: another app, opened inside SolidCraft.
             for (id, label) in crate::dock_workspace::menu_rows(app) {
@@ -3192,7 +3194,8 @@ pub fn run_item(app: &mut SolveApp, item: &Item, at: Pos2) {
             }
         }
         id if matches!(id, "ui.workspace" | "ui.workspace.design" | "ui.workspace.render" | "ui.workspace.drawing")
-            || id == "ui.workspace.electronics" || id == "ui.workspace.simulation"
+            || id == "ui.workspace.electronics"
+            || id == "ui.workspace.simulation"
             || id.starts_with("ui.workspace.plugin:") =>
         {
             let result = p.get("workspace").and_then(Value::as_str).map_or(Ok(()), |workspace| crate::workspace::enter(app, workspace));

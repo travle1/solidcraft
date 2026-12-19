@@ -2238,7 +2238,9 @@ fn ribbon_contents(app: &mut SolveApp, ui: &mut egui::Ui, shape: RibbonShape) ->
         let fieldcraft = crate::dock_workspace::active(app);
         let fieldcraft_name = crate::dock_workspace::switcher_name();
         let switcher = app_bar::Switcher {
-            name: if electronics { tr!(app, "ui.workspace_electronics") } else if let Some((name, _)) = plugin_workspace.as_ref() {
+            name: if electronics {
+                tr!(app, "ui.workspace_electronics")
+            } else if let Some((name, _)) = plugin_workspace.as_ref() {
                 name
             } else if fieldcraft {
                 fieldcraft_name.as_str()
@@ -2250,7 +2252,9 @@ fn ribbon_contents(app: &mut SolveApp, ui: &mut egui::Ui, shape: RibbonShape) ->
                 tr!(app, "ui.design")
             },
             caption: tr!(app, "ui.ribbon_workspace"),
-            icon: if electronics { "ws_design" } else if let Some((_, icon)) = plugin_workspace.as_ref() {
+            icon: if electronics {
+                "ws_electronics"
+            } else if let Some((_, icon)) = plugin_workspace.as_ref() {
                 icon
             } else if fieldcraft {
                 crate::dock_workspace::icon(app)
@@ -2280,9 +2284,8 @@ fn ribbon_contents(app: &mut SolveApp, ui: &mut egui::Ui, shape: RibbonShape) ->
             crate::context_menu::open_for(app, at, crate::context_menu::Target::WorkspaceOptions);
         }
         crate::scenario::publish_rect("toolbar", r);
-        if electronics && let Some(preview) = &mut app.electronics_preview {
-            crate::electronics_preview::ribbon(preview, ui, Rect::from_min_max(pos2(ribbon_left, r.top()), r.max), labels, folded);
-            return None;
+        if electronics {
+            return crate::electronics_preview::ribbon(app, ui, Rect::from_min_max(pos2(ribbon_left, r.top()), r.max), folded, floating);
         }
         if !fieldcraft {
             crate::dock_workspace::place_entering(app, ui, Some(Rect::from_min_max(pos2(ribbon_left, r.top()), r.max)));

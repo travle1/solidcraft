@@ -2472,8 +2472,9 @@ impl SolveApp {
             // A reading of an agent's batch already answered on a copy takes that answer.
             let answered = match self.read_ahead_answer(id, &params) {
                 Some(reply) => Ok(reply),
-                None if id.eq_ignore_ascii_case("tab.view.open") && params["kind"].as_str() == Some("electronics") =>
-                    solidcraft_engine::cmd::tab_view_open_request(&params, self.electronics_workspace_available()).map_err(|e| e.to_string()),
+                None if id.eq_ignore_ascii_case("tab.view.open") && params["kind"].as_str() == Some("electronics") => {
+                    solidcraft_engine::cmd::tab_view_open_request(&params, self.electronics_workspace_available()).map_err(|e| e.to_string())
+                }
                 None => self.session.execute(id, &params).map_err(|e| e.to_string()),
             };
             answered.and_then(|reply| {
