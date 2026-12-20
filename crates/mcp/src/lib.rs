@@ -13,6 +13,7 @@
 
 mod backend;
 mod batch_report;
+mod code_mode;
 mod docked_tools;
 mod find;
 #[cfg(not(target_arch = "wasm32"))]
